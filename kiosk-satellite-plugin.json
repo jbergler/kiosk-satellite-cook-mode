@@ -46,7 +46,19 @@
         "key": "recipeApp",
         "equals": "AnyList"
       },
-      "description": "The email you sign in to AnyList with. Its password goes in the field below. AnyList publishes no API for this, so the plugin uses the one its own apps use, and it may stop working when AnyList changes it."
+      "description": "The email you sign in to AnyList with. AnyList publishes no API for this, so the plugin uses the one its own apps use, and it may stop working when AnyList changes it."
+    },
+    {
+      "key": "anyListPassword",
+      "type": "secret",
+      "title": "AnyList account password",
+      "default": "",
+      "group": "Recipe server",
+      "visibleWhen": {
+        "key": "recipeApp",
+        "equals": "AnyList"
+      },
+      "description": "The password of the account above. It goes only to AnyList, over https, and a plugin secret is not copied by a configuration export, so a replaced tablet needs it again. A Fleet Management profile with Plugin secrets copies it to every tablet. An account of its own for the kitchen is safest."
     },
     {
       "key": "serverUrl",
@@ -63,10 +75,14 @@
     {
       "key": "apiToken",
       "type": "secret",
-      "title": "API token, key or AnyList password",
+      "title": "API token or key",
       "default": "",
       "group": "Recipe server",
-      "description": "Copy it right after creating it: Tandoor shows it only briefly, Norish and Mealie only once. It goes only to the address above, or to AnyList. A Fleet Management profile with Plugin secrets copies it to every tablet, so with Norish, which allows a key 500 requests an hour, keep Cook Mode out of such a profile. A configuration export does not hold it, so a replaced tablet needs it again."
+      "visibleWhen": {
+        "key": "recipeApp",
+        "notEquals": "AnyList"
+      },
+      "description": "Copy it right after creating it: Tandoor shows it only briefly, Norish and Mealie only once. It goes only to the address above. A Fleet Management profile with Plugin secrets copies it to every tablet, so with Norish, which allows a key 500 requests an hour, keep Cook Mode out of such a profile. A configuration export does not hold it, so a replaced tablet needs it again."
     },
     {
       "key": "showPlan",

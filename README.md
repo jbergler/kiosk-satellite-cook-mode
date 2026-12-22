@@ -109,7 +109,7 @@ You need Kiosk Satellite **2026.12.29** or newer, and a Tandoor, Mealie (v2.3 or
 
 1. **Install it** from [Community Plugins](https://kiosksatellite.com/plugins/cook-mode/), or [open it in your kiosk's remote admin](https://kiosksatellite.com/redirect/plugin/?repository=vednolacni/kiosk-satellite-cook-mode). Nothing installs until you choose **Trust and install**.
 2. **Turn it on** in the Plugin Manager and open its page, on the kiosk or in the remote admin.
-3. **Connect your recipes.** Pick the recipe app, enter the server's address and the API token or key (with AnyList the account's email and password), and press **Test** on the **Test connection** row. The [Guides](https://github.com/vednolacni/kiosk-satellite-cook-mode#guides) say how to make a token or key.
+3. **Connect your recipes.** Pick the recipe app, enter the server's address and the API token or key (with AnyList the account's email and password, which have settings of their own), and press **Test** on the **Test connection** row. The [Guides](https://github.com/vednolacni/kiosk-satellite-cook-mode#guides) say how to make a token or key.
 4. **Try the alarm.** Press **Ring** on the **Test the timer sound** row, so a silent one shows before dinner.
 5. **Give the panel a way to open:** Cook Mode in Compass, as below, **Open Cook Mode** or **Toggle Cook Mode** on a gesture, in Quick Controls or as a Home Assistant button, or the cards further down.
 
@@ -219,7 +219,7 @@ Mealie keeps no list of opened recipes, so the recent list is what the household
 
 #### An account for AnyList
 
-AnyList has no token to make. Enter the email you sign in with under **AnyList account email** and the password in **API token or key**, and press **Test**. Both go only to AnyList, over https. The plugin reads your recipes and meal plan and changes nothing in the account, but the password can do anything the account can, so an account of its own for the kitchen is the safest.
+AnyList has no token to make. Enter the email you sign in with under **AnyList account email** and the password in **AnyList account password**, and press **Test**. Both go only to AnyList, over https. The plugin reads your recipes and meal plan and changes nothing in the account, but the password can do anything the account can, so an account of its own for the kitchen is the safest.
 
 AnyList publishes no API for this, so the plugin uses the one its own apps use, as community projects have learned it. AnyList can change it without notice, and Cook Mode may then stop reading AnyList until it is updated.
 
@@ -261,7 +261,8 @@ Opening one recipe can also say it is private and not shared with the token's us
 | Recipe server | Recipe app | Tandoor, Norish, Mealie or AnyList. |
 | | AnyList account email | With AnyList, the email you sign in with. AnyList has no server address, so that setting is hidden. |
 | | Server address | The address you open the app with in a browser. A Norish under a base path keeps it, such as `https://home.example/norish`. Mealie runs only at the root of an address, so a path after it is left out, and Test connection says so. |
-| | API token or key | Stored as a Kiosk Satellite secret. The guide above says how to make one. With AnyList it holds the account's password. |
+| | API token or key | Stored as a Kiosk Satellite secret. The guide above says how to make one. Not shown with AnyList. |
+| | AnyList account password | Shown only with AnyList, and stored as a Kiosk Satellite secret. A secret of another app is never sent to AnyList, nor this one to another app. |
 | | Test connection | Checks both, and says which app answered and how many recipes it has. |
 | Meal plan | Show the meal plan | Turn off if you do not plan meals: the first page then gives its whole width to the recipes and the search, and a recipe being cooked keeps its card above them. The plan is still read, for the **Today's meals** sensor and **Cook today's meal**. |
 | | Days of the meal plan | Today and the days after it, 1 to 14. Norish shares only this week and this month, so with it the plan ends at the later of the two, and the first page says so. |

@@ -162,8 +162,7 @@ public final class LanguageTest {
         assert "Saisissez l’adresse e-mail et le mot de passe d’AnyList dans les réglages du plugin.".equals(Strings.of("Français", Settings.App.ANYLIST).notConfigured);
         assert "AnyList je zavrnil e-naslov ali geslo. Preveri oba v nastavitvah vtičnika, pod Recipe server.".equals(Strings.of("Slovenščina", Settings.App.ANYLIST).problemAuth);
         assert "AnyList a refusé l’adresse e-mail ou le mot de passe. Vérifiez-les dans les réglages du plugin, sous Recipe server.".equals(Strings.of("Français", Settings.App.ANYLIST).problemAuth);
-        assert Strings.of("Français", Settings.App.ANYLIST).problemLimit.contains("ce mot de passe") && Strings.of("Français", Settings.App.ANYLIST).problemLimit.contains("son propre mot de passe");
-        assert Strings.of("Slovenščina", Settings.App.ANYLIST).problemPrivate.contains("gesla") && "Les plus récentes".equals(Strings.of("Français", Settings.App.ANYLIST).recent);
+        assert "Les plus récentes".equals(Strings.of("Français", Settings.App.ANYLIST).recent);
         assert "Dîner".equals(Strings.of("Français", Settings.App.NORISH).slot("Dinner")) && "Dîner".equals(Strings.of("Français", Settings.App.MEALIE).slot("dinner")) && "Dinner".equals(Strings.FRENCH.slot("Dinner"));
         assert "Mercredi 28 octobre".equals(Strings.FRENCH.date(java.time.LocalDate.of(2026, 10, 28)));
         assert "Aujourd’hui".equals(Strings.FRENCH.day(java.time.LocalDate.of(2026, 10, 28), java.time.LocalDate.of(2026, 10, 28)));

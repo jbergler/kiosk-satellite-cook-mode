@@ -172,26 +172,42 @@ public final class AnyListTest {
         values.put("recipeApp", "AnyList");
         values.put("serverUrl", "http://ignored:1");
         values.put("accountEmail", " " + EMAIL + "\n");
-        values.put("apiToken", "Bearer " + PASSWORD);
+        values.put("anyListPassword", "Bearer " + PASSWORD);
         values.put("markCooked", "Always");
         Settings settings = new Settings(values);
         // One cloud server, so a typed address means nothing, and a password is what was typed.
         assert settings.app == Settings.App.ANYLIST && AnyListSource.ADDRESS.equals(settings.serverUrl) && EMAIL.equals(settings.account);
-        assert ("Bearer " + PASSWORD).equals(settings.apiToken) && settings.problem() == null && settings.configured();
+        assert ("Bearer " + PASSWORD).equals(settings.password) && settings.problem() == null && settings.configured();
         // Spaces at its ends are the password's own, and a line break cannot be in a form.
-        values.put("apiToken", " " + PASSWORD + " \n");
-        assert (" " + PASSWORD + " ").equals(new Settings(values).apiToken);
-        values.put("apiToken", "Bearer " + PASSWORD);
+        values.put("anyListPassword", " " + PASSWORD + " \n");
+        assert (" " + PASSWORD + " ").equals(new Settings(values).password);
+        values.put("anyListPassword", "Bearer " + PASSWORD);
+        // Each app reads only its own secret. Switching from Tandoor leaves its token in the hidden field, and it is not sent to
+        // AnyList as a password. Switching back leaves the password in its field, and it is not sent to the server as a token.
+        values.put("apiToken", "tda_token");
+        assert new Settings(values).password.equals("Bearer " + PASSWORD) && new Settings(values).apiToken.isEmpty();
+        values.put("anyListPassword", "");
+        assert new Settings(values).password.isEmpty() && !new Settings(values).configured() && new Settings(values).problem().contains("password");
+        values.put("anyListPassword", PASSWORD);
+        values.put("recipeApp", "Tandoor");
+        values.put("serverUrl", "http://tandoor.example");
+        Settings tandoor = new Settings(values);
+        assert "tda_token".equals(tandoor.apiToken) && tandoor.password.isEmpty() && tandoor.configured();
+        values.put("apiToken", "");
+        assert !new Settings(values).configured() && new Settings(values).apiToken.isEmpty() && new Settings(values).password.isEmpty();
+        values.put("recipeApp", "AnyList");
+        values.put("apiToken", "");
+        values.put("anyListPassword", "Bearer " + PASSWORD);
         // There is no cook log to record to.
         assert settings.markCooked == Settings.MarkCooked.NEVER;
         assert RecipeSource.of(settings, () -> 0L) instanceof AnyListSource;
         values.put("accountEmail", "");
         assert new Settings(values).problem().contains("account email") && !new Settings(values).configured();
         values.put("accountEmail", EMAIL);
-        values.put("apiToken", "");
+        values.put("anyListPassword", "");
         assert new Settings(values).problem().contains("password") && !new Settings(values).configured();
         // Another account is another set of recipes.
-        values.put("apiToken", PASSWORD);
+        values.put("anyListPassword", PASSWORD);
         Settings same = new Settings(values);
         values.put("accountEmail", "drug@example.test");
         Settings other = new Settings(values);
@@ -474,6 +490,32 @@ public final class AnyListTest {
             assert e.kind == RecipeSource.SourceException.Kind.AUTH;
         }
         assert requests.size() == before + 3;
+        // Test connection asks through a twin, which shares what the source in use has learned: its refusal is the source's
+        // too, so the pages and the test never disagree about the password.
+        before = requests.size();
+        try {
+            refused.twin().probe();
+            assert false;
+        } catch (RecipeSource.SourceException e) {
+            assert e.kind == RecipeSource.SourceException.Kind.AUTH;
+        }
+        assert requests.size() == before + 1;
+        try {
+            refused.mealPlan(TODAY, TODAY);
+            assert false;
+        } catch (RecipeSource.SourceException e) {
+            assert e.kind == RecipeSource.SourceException.Kind.AUTH;
+        }
+        assert requests.size() == before + 1 : requests.subList(before, requests.size());
+        // And what the twin reads, the source in use does not read again.
+        AnyListSource reading = source("ok");
+        reading.mealPlan(TODAY, TODAY);
+        before = requests.size();
+        RecipeSource twin = reading.twin();
+        assert twin instanceof AnyListSource && twin != reading;
+        twin.mealPlan(TODAY, TODAY);
+        reading.mealPlan(TODAY, TODAY);
+        assert requests.size() == before : requests.subList(before, requests.size());
     }
 
     static void failures() throws Exception {

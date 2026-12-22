@@ -210,8 +210,9 @@ final class Strings {
         words.put("{app}", app.title);
         words.put("{in app}", "in " + app.title);
         words.put("{app's}", app.title + "'s");
-        words.put("{key}", norish ? "key" : anylist ? "password" : "token");
-        words.put("{key's}", norish ? "key's" : anylist ? "password's" : "token's");
+        // AnyList has a password, but the texts these words fill in are not shown with it.
+        words.put("{key}", norish ? "key" : "token");
+        words.put("{key's}", norish ? "key's" : "token's");
         words.put("{new key}", norish ? "Create a new one under Settings > User > API keys." : mealie ? "Create a new one under your profile > API Tokens."
             : "Create a new one under Settings > API.");
         // Mealie's recent is what was cooked last, which it records for each household.
@@ -234,8 +235,8 @@ final class Strings {
         words.put("{app}", app.title);
         words.put("{in app}", norish ? "v Norishu" : mealie ? "v Mealieju" : anylist ? "v AnyListu" : "v Tandoorju");
         words.put("{app's}", norish ? "Norishevega" : mealie ? "Mealiejevega" : anylist ? "AnyListovega" : "Tandoorjevega");
-        words.put("{key}", norish ? "ključ" : anylist ? "geslo" : "žeton");
-        words.put("{key's}", norish ? "ključa" : anylist ? "gesla" : "žetona");
+        words.put("{key}", norish ? "ključ" : "žeton");
+        words.put("{key's}", norish ? "ključa" : "žetona");
         // Norish does not speak Slovenian, so its menu keeps its English names, and so does Mealie's here, since its
         // Slovenian may name them otherwise from one version to the next.
         words.put("{new key}", norish ? "Ustvari novega v Norishu pod Settings > User > API keys." : mealie ? "Ustvari novega v Mealieju pod svojim profilom > API Tokens."
@@ -257,11 +258,11 @@ final class Strings {
             : norish ? "La clé d’API est en lecture seule, Norish ne peut donc pas enregistrer cela." : "Le jeton d’API est en lecture seule, Tandoor ne peut donc pas enregistrer cela.");
         words.put("{app}", app.title);
         words.put("{in app}", "dans " + app.title);
-        words.put("{The key}", norish ? "La clé d’API" : anylist ? "Le mot de passe" : "Le jeton d’API");
-        words.put("{the key}", norish ? "la clé d’API" : anylist ? "le mot de passe" : "le jeton d’API");
-        words.put("{of the key}", norish ? "de la clé d’API" : anylist ? "du mot de passe" : "du jeton d’API");
-        words.put("{this key}", norish ? "cette clé d’API" : anylist ? "ce mot de passe" : "ce jeton d’API");
-        words.put("{own key}", norish ? "sa propre clé" : anylist ? "son propre mot de passe" : "son propre jeton");
+        words.put("{The key}", norish ? "La clé d’API" : "Le jeton d’API");
+        words.put("{the key}", norish ? "la clé d’API" : "le jeton d’API");
+        words.put("{of the key}", norish ? "de la clé d’API" : "du jeton d’API");
+        words.put("{this key}", norish ? "cette clé d’API" : "ce jeton d’API");
+        words.put("{own key}", norish ? "sa propre clé" : "son propre jeton");
         // Norish and Mealie do not all speak French, so their menus keep the English names, as in Slovenian.
         words.put("{new key}", norish ? "Créez-en une nouvelle sous Settings > User > API keys." : mealie ? "Créez-en un nouveau sous votre profil > API Tokens."
             : "Créez-en un nouveau sous Paramètres > API.");

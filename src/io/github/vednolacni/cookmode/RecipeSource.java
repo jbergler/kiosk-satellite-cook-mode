@@ -144,7 +144,7 @@ interface RecipeSource {
     static RecipeSource of(Settings settings, LongSupplier steadyMillis) {
         if (settings.app == Settings.App.NORISH) return new NorishSource(settings.serverUrl, settings.apiToken, new Http(), steadyMillis);
         if (settings.app == Settings.App.MEALIE) return new MealieSource(settings.serverUrl, settings.apiToken, new Http());
-        if (settings.app == Settings.App.ANYLIST) return new AnyListSource(settings.serverUrl, settings.account, settings.apiToken, new Http(), steadyMillis);
+        if (settings.app == Settings.App.ANYLIST) return new AnyListSource(settings.serverUrl, settings.account, settings.password, new Http(), steadyMillis);
         return new TandoorSource(settings.serverUrl, settings.apiToken, new Http());
     }
 

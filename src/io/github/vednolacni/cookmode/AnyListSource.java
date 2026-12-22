@@ -144,14 +144,24 @@ final class AnyListSource implements RecipeSource {
     private final LongSupplier steadyMillis;
     /** AnyList's apps send an id of their own with each request, so the plugin sends one it made up. */
     private final String clientId = UUID.randomUUID().toString();
-    private String accessToken = "";
-    private String refreshToken = "";
-    private Data data;
-    private long fetched;
-    /** When the sign-in may be tried again after a refusal, on the steady clock, or 0 when it is not barred. */
-    private long barredUntil;
+    /** What a source and its twin share, so that Test connection signs in, and lifts a refusal, for the source in use. Guarded by its own lock. */
+    private static final class Session {
+        String accessToken = "";
+        String refreshToken = "";
+        Data data;
+        long fetched;
+        /** When the sign-in may be tried again after a refusal, on the steady clock, or 0 when it is not barred. */
+        long barredUntil;
+    }
+
+    private final Session session;
 
     AnyListSource(String address, String email, String password, Http http, LongSupplier steadyMillis) {
+        this(address, email, password, http, steadyMillis, new Session());
+    }
+
+    private AnyListSource(String address, String email, String password, Http http, LongSupplier steadyMillis, Session session) {
+        this.session = session;
         this.base = address == null ? "" : address.trim();
         this.email = email == null ? "" : email.trim();
         this.password = password == null ? "" : password;
@@ -163,8 +173,8 @@ final class AnyListSource implements RecipeSource {
     public String probe() throws SourceException {
         if (email.isEmpty() || password.isEmpty()) throw new SourceException(SourceException.Kind.AUTH, "Set the AnyList email and password first.");
         // Test connection is somebody who has just typed something, so it tries again.
-        synchronized (this) {
-            barredUntil = 0;
+        synchronized (session) {
+            session.barredUntil = 0;
         }
         Data fresh = fetch(true);
         int count = fresh.recipes.size();
@@ -174,23 +184,31 @@ final class AnyListSource implements RecipeSource {
     // The account's data.
 
     /** What the last answer held, or a new one when it is older than a minute, or when it must be new. */
-    private synchronized Data fetch(boolean fresh) throws SourceException {
-        long now = steadyMillis.getAsLong();
-        if (!fresh && data != null && now - fetched >= 0 && now - fetched < KEEP_MS) return data;
-        byte[] answer = account();
-        try {
-            data = parse(answer);
-        } catch (IllegalArgumentException unreadable) {
-            data = null;
-            throw new SourceException(SourceException.Kind.PARSE, "AnyList sent an answer the plugin cannot read.", unreadable);
+    private Data fetch(boolean fresh) throws SourceException {
+        synchronized (session) {
+            long now = steadyMillis.getAsLong();
+            if (!fresh && session.data != null && now - session.fetched >= 0 && now - session.fetched < KEEP_MS) return session.data;
+            byte[] answer = account();
+            try {
+                session.data = parse(answer);
+            } catch (IllegalArgumentException unreadable) {
+                session.data = null;
+                throw new SourceException(SourceException.Kind.PARSE, "AnyList sent an answer the plugin cannot read.", unreadable);
+            }
+            session.fetched = now;
+            return session.data;
         }
-        fetched = now;
-        return data;
+    }
+
+    /** A source for the same account that shares what this one has learned, with connections of its own. */
+    @Override
+    public RecipeSource twin() {
+        return new AnyListSource(base, email, password, new Http(), steadyMillis, session);
     }
 
     /** The account's whole data, signing in first and again when the token has expired. */
     private byte[] account() throws SourceException {
-        if (accessToken.isEmpty()) login();
+        if (session.accessToken.isEmpty()) login();
         Http.Response response = download();
         if (response.status == 401) {
             refresh();
@@ -213,30 +231,30 @@ final class AnyListSource implements RecipeSource {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("X-AnyLeaf-API-Version", API_VERSION);
         headers.put("X-AnyLeaf-Client-Identifier", clientId);
-        headers.put("Authorization", "Bearer " + accessToken);
+        headers.put("Authorization", "Bearer " + session.accessToken);
         return send("POST", "/data/user-data/get", headers, new byte[0], LIMIT);
     }
 
     /** Sign in with the email and password, for new tokens. */
     private void login() throws SourceException {
         long now = steadyMillis.getAsLong();
-        if (barredUntil != 0 && now - barredUntil < 0) throw refused();
+        if (session.barredUntil != 0 && now - session.barredUntil < 0) throw refused();
         Http.Response response = form("/auth/token", "email", email, "password", password);
         if (response.status == 400 || response.status == 401 || response.status == 403) {
-            barredUntil = Math.max(1, now + BAR_MS);
+            session.barredUntil = Math.max(1, now + BAR_MS);
             throw refused();
         }
-        barredUntil = 0;
+        session.barredUntil = 0;
         tokens(response);
     }
 
     /** New tokens with the refresh token, or a new sign-in when AnyList no longer knows it. */
     private void refresh() throws SourceException {
-        if (refreshToken.isEmpty()) {
+        if (session.refreshToken.isEmpty()) {
             login();
             return;
         }
-        Http.Response response = form("/auth/token/refresh", "refresh_token", refreshToken);
+        Http.Response response = form("/auth/token/refresh", "refresh_token", session.refreshToken);
         if (response.status == 400 || response.status == 401 || response.status == 403) {
             login();
             return;
@@ -255,8 +273,8 @@ final class AnyListSource implements RecipeSource {
         String access = Json.text(tokens.get("access_token")).trim();
         String refresh = Json.text(tokens.get("refresh_token")).trim();
         if (access.isEmpty()) throw new SourceException(SourceException.Kind.PARSE, "AnyList signed in, but sent no access token.");
-        accessToken = access;
-        refreshToken = refresh;
+        session.accessToken = access;
+        session.refreshToken = refresh;
     }
 
     private Http.Response form(String path, String... pairs) throws SourceException {
@@ -559,8 +577,10 @@ final class AnyListSource implements RecipeSource {
     }
 
     /** Whether what was kept is old enough that a recipe missing from it may have been added since. */
-    private synchronized boolean recent() {
-        return data != null && steadyMillis.getAsLong() - fetched >= SETTLE_MS;
+    private boolean recent() {
+        synchronized (session) {
+            return session.data != null && steadyMillis.getAsLong() - session.fetched >= SETTLE_MS;
+        }
     }
 
     /** The recipe's first photo as an address: one it names itself over https, or AnyList's own for the photo's id. */
@@ -693,7 +713,11 @@ final class AnyListSource implements RecipeSource {
     /** Words for a message with the password and the tokens taken out, wherever they are in them. */
     private String safe(String words) {
         String clean = words == null ? "" : words;
-        for (String secret : new String[] {password, accessToken, refreshToken}) {
+        String[] secrets;
+        synchronized (session) {
+            secrets = new String[] {password, session.accessToken, session.refreshToken};
+        }
+        for (String secret : secrets) {
             if (secret.length() >= 4) clean = clean.replace(secret, "[secret]");
         }
         return clean;
