@@ -7,7 +7,7 @@
   "minAndroidSdk": 26,
   "minAppVersion": "2026.12.29",
   "entryClass": "io.github.vednolacni.cookmode.CookModePlugin",
-  "description": "A real cook mode for the kitchen tablet. Connects straight to your Tandoor, Norish or Mealie server: today's meal one tap away, every recipe to browse and search, pictures, one big step at a time, servings that rescale, timers from the recipe's own words, read-aloud, and a screen that stays on while you cook. Its cards put the meal plan, the recipe being cooked and the timers on a native dashboard. No Home Assistant integration needed.",
+  "description": "A real cook mode for the kitchen tablet. Connects straight to your Tandoor, Norish or Mealie server, or an AnyList account: today's meal one tap away, every recipe to browse and search, pictures, one big step at a time, servings that rescale, timers from the recipe's own words, read-aloud, and a screen that stays on while you cook. Its cards put the meal plan, the recipe being cooked and the timers on a native dashboard. No Home Assistant integration needed.",
   "author": "vednolacni",
   "license": "Apache-2.0",
   "icon": "icon.png",
@@ -30,10 +30,23 @@
       "options": [
         "Tandoor",
         "Norish",
-        "Mealie"
+        "Mealie",
+        "AnyList"
       ],
       "group": "Recipe server",
-      "description": "Tandoor: create the token under Settings > API with the scope \"read write\". Norish: create the key under Settings > User > API keys, one for each tablet, since it allows a key 500 requests an hour. Mealie: create the token under your profile > API Tokens. A Norish key or Mealie token can also change recipes, so a household member of its own for the tablets is safest."
+      "description": "Tandoor: create the token under Settings > API with the scope \"read write\". Norish: create the key under Settings > User > API keys, one for each tablet (500 requests an hour). Mealie: create the token under your profile > API Tokens. AnyList: its email and password. Cook Mode only reads AnyList."
+    },
+    {
+      "key": "accountEmail",
+      "type": "string",
+      "title": "AnyList account email",
+      "default": "",
+      "group": "Recipe server",
+      "visibleWhen": {
+        "key": "recipeApp",
+        "equals": "AnyList"
+      },
+      "description": "The email you sign in to AnyList with. Its password goes in the field below. AnyList publishes no API for this, so the plugin uses the one its own apps use, and it may stop working when AnyList changes it."
     },
     {
       "key": "serverUrl",
@@ -41,15 +54,19 @@
       "title": "Server address",
       "default": "",
       "group": "Recipe server",
+      "visibleWhen": {
+        "key": "recipeApp",
+        "notEquals": "AnyList"
+      },
       "description": "The address you open the recipe app with in a browser, such as http://192.168.1.20:8080. A Norish under a base path keeps it, such as https://home.example/norish. Mealie runs only at the root of an address, so a path after it is left out."
     },
     {
       "key": "apiToken",
       "type": "secret",
-      "title": "API token or key",
+      "title": "API token, key or AnyList password",
       "default": "",
       "group": "Recipe server",
-      "description": "Copy it right after creating it: Tandoor shows it only briefly, Norish and Mealie only once. It goes only to the address above. A Fleet Management profile with Plugin secrets copies it to every tablet, so with Norish, which allows a key 500 requests an hour, keep Cook Mode out of such a profile. A configuration export does not hold it, so a replaced tablet needs it again."
+      "description": "Copy it right after creating it: Tandoor shows it only briefly, Norish and Mealie only once. It goes only to the address above, or to AnyList. A Fleet Management profile with Plugin secrets copies it to every tablet, so with Norish (500 requests an hour) keep Cook Mode out of such a profile. A configuration export does not hold it, so a replaced tablet needs it again."
     },
     {
       "key": "showPlan",

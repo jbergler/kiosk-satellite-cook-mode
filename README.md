@@ -16,7 +16,7 @@
 <a href="https://github.com/vednolacni/kiosk-satellite-cook-mode/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-green.svg" alt="Apache-2.0 license"></a>
 </p>
 
-A [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) plugin for your own [Tandoor](https://tandoor.dev/), [Mealie](https://mealie.io/) or [Norish](https://norish.dev/) server. No Home Assistant integration needed.
+A [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) plugin for your own [Tandoor](https://tandoor.dev/), [Mealie](https://mealie.io/) or [Norish](https://norish.dev/) server, or your [AnyList](https://www.anylist.com/) account. No Home Assistant integration needed.
 
 <p>
 <a href="https://kiosksatellite.com/redirect/plugin/?repository=vednolacni/kiosk-satellite-cook-mode"><img src="https://kiosksatellite.com/img/badges/plugin-add.svg" alt="Install in Kiosk Satellite"></a>
@@ -94,7 +94,7 @@ All of it in more words:
 - **Read aloud.** The tablet's own voice, or Home Assistant's through the kiosk's announcements, which is how a kiosk gets a Slovenian voice, with no card over the step. Each step can read itself.
 - **A screen that stays on.** The screensaver holds back while a recipe is up, until nobody has touched the tablet for as long as you choose, so a forgotten recipe does not keep it on all night.
 - **Hands-free.** Next step, Previous step, Read step, Start the step's timer, One more minute and Stop the alarm are plugin actions for claps, corner taps and Show fingers. A ringing timer takes the first such command and only goes quiet, so a false clap cannot wipe what ended. The next one clears it. One more minute is the exception: it starts the timer again for a minute.
-- **Finish.** After the last step it can add the meal to Tandoor's cook log, or make today the recipe's last made day in Mealie. Norish keeps none.
+- **Finish.** After the last step it can add the meal to Tandoor's cook log, or make today the recipe's last made day in Mealie. Norish and AnyList keep none.
 - **Cards for a native dashboard.** The meal plan, the recipe being cooked and the timers are three cards for Kiosk Satellite's native dashboards, with a Kitchen dashboard to start from. A tap on a meal opens its recipe in the panel. In Compass that puts today's meals one swipe away.
 - **A view in Compass.** Cook Mode is also one of Kiosk Satellite's own views, beside Calendar and To-do, with KS's header above it. Put it in the Compass layout, add it to Quick Controls or open it with a gesture or a link. It shows the same recipe as the panel, at the same step.
 - **It remembers.** Closing the panel keeps your place. Opening it again returns to the same step, until you end cooking. Closing the last page ends cooking, because the meal is ready. The step also survives a restart of the kiosk, unless it stays off for about 12 hours. The timers survive however long it stays off. A timer that ended less than half an hour ago rings when the kiosk comes back, and the plugin's page mentions an older one.
@@ -105,11 +105,11 @@ All of it in more words:
 
 ## Get started
 
-You need Kiosk Satellite **2026.12.29** or newer, and a Tandoor, Mealie (v2.3 or newer) or Norish server the tablet can reach.
+You need Kiosk Satellite **2026.12.29** or newer, and a Tandoor, Mealie (v2.3 or newer) or Norish server the tablet can reach, or an AnyList account.
 
 1. **Install it** from [Community Plugins](https://kiosksatellite.com/plugins/cook-mode/), or [open it in your kiosk's remote admin](https://kiosksatellite.com/redirect/plugin/?repository=vednolacni/kiosk-satellite-cook-mode). Nothing installs until you choose **Trust and install**.
 2. **Turn it on** in the Plugin Manager and open its page, on the kiosk or in the remote admin.
-3. **Connect your recipes.** Pick the recipe app, enter the server's address and the API token or key, and press **Test** on the **Test connection** row. The [Guides](https://github.com/vednolacni/kiosk-satellite-cook-mode#guides) say how to make a token or key.
+3. **Connect your recipes.** Pick the recipe app, enter the server's address and the API token or key (with AnyList the account's email and password), and press **Test** on the **Test connection** row. The [Guides](https://github.com/vednolacni/kiosk-satellite-cook-mode#guides) say how to make a token or key.
 4. **Try the alarm.** Press **Ring** on the **Test the timer sound** row, so a silent one shows before dinner.
 5. **Give the panel a way to open:** Cook Mode in Compass, as below, **Open Cook Mode** or **Toggle Cook Mode** on a gesture, in Quick Controls or as a Home Assistant button, or the cards further down.
 
@@ -185,7 +185,7 @@ Any other card of a dashboard can lead to Cook Mode too, with one of these as th
 ## Guides
 
 <details>
-<summary><b>Token or key</b> for Tandoor, Norish and Mealie</summary>
+<summary><b>Token, key or account</b> for Tandoor, Norish, Mealie and AnyList</summary>
 
 #### A token for Tandoor
 
@@ -216,6 +216,14 @@ Norish counts its today, its week and its month in its own time zone, which is U
 Mealie v2.3 or newer is needed, and Test connection says when the server is older. Mealie runs only at the root of an address, such as `http://192.168.1.20:9000`, so a path after it is left out, and Test connection says so.
 
 Mealie keeps no list of opened recipes, so the recent list is what the household made last. Units and foods show as Mealie keeps them, since it does not translate them. A meal planned at a multiple of its recipe, from Mealie 3.29, opens at that many servings, and a recipe that says no servings counts as one, which is the multiple Mealie scales it by. A meal for a whole week, from 3.30, shows on each of its days. A step's own time, from 3.30, is that step's timer, and the notes a step names follow its words. The other notes come after the last step. A meal recorded as made on a later day than now, such as on another tablet since, stays as it is. A photo uploaded into a step, or a file of the recipe embedded in one, shows with that step, up to six on a page. Mealie keeps such a photo as it was uploaded, so one over 8 MB is not shown, and a photo taken with the phone held upright is turned the way it was taken.
+
+#### An account for AnyList
+
+AnyList has no token to make. Enter the email you sign in with under **AnyList account email** and the password in **API token or key**, and press **Test**. Both go only to AnyList, over https. The plugin reads your recipes and meal plan and changes nothing in the account, but the password can do anything the account can, so an account of its own for the kitchen is the safest.
+
+AnyList publishes no API for this, so the plugin uses the one its own apps use, as community projects have learned it. AnyList can change it without notice, and Cook Mode may then stop reading AnyList until it is updated.
+
+AnyList keeps no list of opened recipes, so the recent list is what was saved last, and it keeps no cook log, so a finished meal is not recorded. The whole account comes as one answer, which the plugin keeps for a minute, so a recipe saved a moment ago may take that long to show. A quantity such as `1 1/2 cups` scales. One that is a range or only words, such as `2-3 cloves` or `to taste`, stays as written, and a unit stays as written for any servings. Meals keep AnyList's labels and their colors. Breakfast, Lunch and Dinner count as the hours they are usually eaten, so Cook today's meal finds the next one, and any other label comes after them.
 
 </details>
 
@@ -250,9 +258,10 @@ Opening one recipe can also say it is private and not shared with the token's us
 
 | Group | Setting | What it does |
 | --- | --- | --- |
-| Recipe server | Recipe app | Tandoor, Norish or Mealie. |
+| Recipe server | Recipe app | Tandoor, Norish, Mealie or AnyList. |
+| | AnyList account email | With AnyList, the email you sign in with. AnyList has no server address, so that setting is hidden. |
 | | Server address | The address you open the app with in a browser. A Norish under a base path keeps it, such as `https://home.example/norish`. Mealie runs only at the root of an address, so a path after it is left out, and Test connection says so. |
-| | API token or key | Stored as a Kiosk Satellite secret. The guide above says how to make one. |
+| | API token or key | Stored as a Kiosk Satellite secret. The guide above says how to make one. With AnyList it holds the account's password. |
 | | Test connection | Checks both, and says which app answered and how many recipes it has. |
 | Meal plan | Show the meal plan | Turn off if you do not plan meals: the first page then gives its whole width to the recipes and the search, and a recipe being cooked keeps its card above them. The plan is still read, for the **Today's meals** sensor and **Cook today's meal**. |
 | | Days of the meal plan | Today and the days after it, 1 to 14. Norish shares only this week and this month, so with it the plan ends at the later of the two, and the first page says so. |
@@ -404,4 +413,4 @@ The food photos in the screenshots are from Wikimedia Commons, under CC0 or in t
 
 ## License
 
-[Apache-2.0](LICENSE). The icon is this project's own. Not affiliated with Kiosk Satellite, Tandoor Recipes, Norish, Mealie or any other recipe app.
+[Apache-2.0](LICENSE). The icon is this project's own. Not affiliated with Kiosk Satellite, Tandoor Recipes, Norish, Mealie, AnyList or any other recipe app.
