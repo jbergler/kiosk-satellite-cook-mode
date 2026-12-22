@@ -75,8 +75,10 @@ final class Settings {
         account = app == App.ANYLIST ? text(values.get("accountEmail")).replaceAll("\\p{Cntrl}", "") : "";
         // A line break pasted along with it would fail in the request's header, with the token in the error's words.
         String token = text(values.get("apiToken")).replaceAll("\\p{Cntrl}", "");
-        // A password is whatever was typed, so "Bearer " in front of one is its own.
-        apiToken = app != App.ANYLIST && token.regionMatches(true, 0, "Bearer ", 0, 7) ? token.substring(7).trim() : token;
+        // A password is whatever was typed, spaces at its ends included, so "Bearer " in front of one is its own. Only a
+        // line break, which cannot be in a form field, goes.
+        apiToken = app == App.ANYLIST ? (values.get("apiToken") instanceof String ? ((String) values.get("apiToken")).replaceAll("[\\r\\n\\u0000]", "") : "")
+            : token.regionMatches(true, 0, "Bearer ", 0, 7) ? token.substring(7).trim() : token;
         showPlan = !Boolean.FALSE.equals(values.get("showPlan"));
         planDays = clamp(number(values.get("planDays"), 7), 1, 14);
         allSteps = "All on one page".equals(text(values.get("stepLayout")));
@@ -155,7 +157,7 @@ final class Settings {
         return other != null && app == other.app && serverUrl.equals(other.serverUrl) && account.equals(other.account) && apiToken.equals(other.apiToken);
     }
 
-    /** Whether another app or address, where the recipe in hand means nothing. */
+    /** Whether another app, address or account, where the recipe in hand means nothing. Changing only the email ends a recipe in hand. */
     boolean otherServer(Settings other) {
         return other == null || app != other.app || !serverUrl.equals(other.serverUrl) || !account.equals(other.account);
     }

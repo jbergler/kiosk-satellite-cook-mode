@@ -1,11 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Added** AnyList as the fourth recipe app, with an account's email and password in place of an address and a token. Its meal plan comes with its labels, their colors and the usual hours of Breakfast, Lunch and Dinner, notes, and meals planned at a multiple of their recipe. A recipe brings its ingredient list with headings, quantities such as 1 1/2 cups read as amounts that scale, plain steps, its times and its photo. Recently added lists what was saved last. AnyList keeps no cook log, so nothing is recorded there, and the plugin changes nothing in the account.
-- **Changed** the setting **API token or key** is also where an AnyList password goes. Server address is not used with AnyList, and a settings page shows it for the other apps only.
-- AnyList publishes no API, so the plugin speaks the one its own apps use, as community projects have learned it. AnyList can change it without notice, and Cook Mode may then stop reading AnyList until it is updated.
-
 ## 0.7.0
 
 Cook Mode in Compass. The view has yet to be tried on a tablet: if something is hard to read or to hit on yours, or a swipe goes the wrong way, [open an issue](https://github.com/vednolacni/kiosk-satellite-cook-mode/issues/new/choose) with a screenshot.

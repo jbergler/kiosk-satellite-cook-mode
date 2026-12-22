@@ -144,7 +144,7 @@ public final class AnyListTest {
     }
 
     public static void main(String[] args) throws Exception {
-        for (String flavor : new String[] {"ok", "expiring", "stale", "wrong", "web", "down", "limit", "garbage", "huge", "gate", "dead"}) start(flavor);
+        for (String flavor : new String[] {"ok", "expiring", "stale", "wrong", "locked", "web", "down", "limit", "garbage", "huge", "gate", "dead"}) start(flavor);
         try {
             settings();
             reading();
@@ -178,6 +178,10 @@ public final class AnyListTest {
         // One cloud server, so a typed address means nothing, and a password is what was typed.
         assert settings.app == Settings.App.ANYLIST && AnyListSource.ADDRESS.equals(settings.serverUrl) && EMAIL.equals(settings.account);
         assert ("Bearer " + PASSWORD).equals(settings.apiToken) && settings.problem() == null && settings.configured();
+        // Spaces at its ends are the password's own, and a line break cannot be in a form.
+        values.put("apiToken", " " + PASSWORD + " \n");
+        assert (" " + PASSWORD + " ").equals(new Settings(values).apiToken);
+        values.put("apiToken", "Bearer " + PASSWORD);
         // There is no cook log to record to.
         assert settings.markCooked == Settings.MarkCooked.NEVER;
         assert RecipeSource.of(settings, () -> 0L) instanceof AnyListSource;
@@ -307,8 +311,8 @@ public final class AnyListTest {
         // Planned for twice its recipe, which is for 6 servings, so 12.
         assert juha.servings == 12 && juha.minutes == 1 && juha.image.isEmpty();
         RecipeSource.Planned ricet = plan.get(1);
-        // Half of a recipe that says no servings is not a number of them.
-        assert ricet.servings == 0 && ricet.recipeId.equals(RICET) : ricet.servings;
+        // A recipe that says no servings counts as one, so half of it is half a serving, as with Mealie.
+        assert ricet.servings == 0.5 && ricet.recipeId.equals(RICET) : ricet.servings;
         RecipeSource.Planned golaz = plan.get(2);
         assert golaz.recipeId.equals(GOLAZ) && golaz.color == 0xFFFF8800 && golaz.note.isEmpty() && golaz.servings == 0 && golaz.minutes == 135 : golaz.minutes;
         assert "https://photos.example/golaz.jpg".equals(golaz.image) && "Dinner".equals(golaz.slot);
@@ -362,13 +366,26 @@ public final class AnyListTest {
         assert palacinke.servings == 12 && "pancakes".equals(palacinke.servingsText) && palacinke.workingMinutes == 10 && "https://photos.anylist.com/p-h_o1.jpg".equals(palacinke.image);
         assert source.recipe(RICET).sourceUrl.isEmpty() && source.recipe(RICET).image.isEmpty();
         assert source.recipe(" " + JUHA + " ").servings == 6 && source.recipe(JUHA).workingMinutes == 1;
-        // A recipe AnyList does not have is gone, and asking for it asks AnyList again, since it may have been added a moment ago.
+        // A recipe AnyList does not have is gone. What was just read is not read again for it, but once that is a few seconds
+        // old it is, since the recipe may have been added since, and a recipe that is gone does not bring the account every time.
         int before = requests.size();
-        try {
-            source.recipe(GONE);
-            assert false;
-        } catch (RecipeSource.SourceException e) {
-            assert e.kind == RecipeSource.SourceException.Kind.NOT_FOUND && e.getMessage().contains(GONE) : e.getMessage();
+        for (int i = 0; i < 3; i++) {
+            try {
+                source.recipe(GONE);
+                assert false;
+            } catch (RecipeSource.SourceException e) {
+                assert e.kind == RecipeSource.SourceException.Kind.NOT_FOUND && e.getMessage().contains(GONE) : e.getMessage();
+            }
+        }
+        assert requests.size() == before : requests.subList(before, requests.size());
+        clock.addAndGet(11_000);
+        for (int i = 0; i < 3; i++) {
+            try {
+                source.recipe(GONE);
+                assert false;
+            } catch (RecipeSource.SourceException e) {
+                assert e.kind == RecipeSource.SourceException.Kind.NOT_FOUND;
+            }
         }
         assert requests.size() == before + 1 : requests.subList(before, requests.size());
         try {
@@ -429,11 +446,46 @@ public final class AnyListTest {
         } catch (RecipeSource.SourceException e) {
             assert e.kind == RecipeSource.SourceException.Kind.AUTH && e.getMessage().contains("email or password") && !e.getMessage().contains(PASSWORD) : e.getMessage();
         }
+        // A password AnyList refused is not tried again for ten minutes, by a poll of the plan or of the list. Test connection, which
+        // somebody pressed, tries at once.
+        AnyListSource refused = source("wrong");
+        before = requests.size();
+        for (int i = 0; i < 3; i++) {
+            try {
+                refused.mealPlan(TODAY, TODAY);
+                assert false;
+            } catch (RecipeSource.SourceException e) {
+                assert e.kind == RecipeSource.SourceException.Kind.AUTH;
+            }
+        }
+        assert requests.size() == before + 1 : requests.subList(before, requests.size());
+        clock.addAndGet(10 * 60_000L + 1);
+        try {
+            refused.mealPlan(TODAY, TODAY);
+            assert false;
+        } catch (RecipeSource.SourceException e) {
+            assert e.kind == RecipeSource.SourceException.Kind.AUTH;
+        }
+        assert requests.size() == before + 2;
+        try {
+            refused.probe();
+            assert false;
+        } catch (RecipeSource.SourceException e) {
+            assert e.kind == RecipeSource.SourceException.Kind.AUTH;
+        }
+        assert requests.size() == before + 3;
     }
 
     static void failures() throws Exception {
         expect("web", RecipeSource.SourceException.Kind.NOT_API, false);
         expect("down", RecipeSource.SourceException.Kind.SERVER, true);
+        // Signed in, and still refused the data: that is not the password, and is not said to be.
+        try {
+            source("locked").probe();
+            assert false;
+        } catch (RecipeSource.SourceException e) {
+            assert e.kind == RecipeSource.SourceException.Kind.SERVER && !e.passing && e.getMessage().contains("signed in") && !e.getMessage().contains("password") : e.getMessage();
+        }
         expect("limit", RecipeSource.SourceException.Kind.SERVER, true);
         expect("garbage", RecipeSource.SourceException.Kind.PARSE, false);
         expect("gate", RecipeSource.SourceException.Kind.NOT_API, false);
@@ -536,6 +588,10 @@ public final class AnyListTest {
         if (exchange.getRequestHeaders().getFirst("X-AnyLeaf-Client-Identifier") == null) wrong.add("No client id: " + flavor);
         if (body.length != 0) wrong.add("A body with the data request: " + body.length);
         data[0]++;
+        if ("locked".equals(flavor)) {
+            reply(exchange, 401, "application/json", "{\"error\":\"token\"}");
+            return;
+        }
         // The first token ends after its first use, wherever there is a later one.
         boolean expires = "expiring".equals(flavor) || "stale".equals(flavor);
         if (access.isEmpty() || (expires && "A1".equals(access)) || (!expires && !access.startsWith("A"))) {

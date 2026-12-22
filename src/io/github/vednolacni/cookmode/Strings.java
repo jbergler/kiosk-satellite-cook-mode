@@ -9,7 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Everything the views say, in English, Slovenian or French, with Slovenian's four plural forms, for Tandoor, Norish or Mealie. */
+/** Everything the views say, in English, Slovenian or French, with Slovenian's four plural forms, for Tandoor, Norish, Mealie or AnyList. */
 final class Strings {
     final Locale locale;
     final Language language;

@@ -47,6 +47,11 @@ final class AnyListSource implements RecipeSource {
     private static final int SMALL = 64 * 1024;
     /** How long an answer is kept before the next call asks again. */
     private static final long KEEP_MS = 60_000L;
+    /** A recipe that is not in what was kept asks for the account again only when the answer is older than this. */
+    private static final long SETTLE_MS = 10_000L;
+    /** After AnyList refuses the email or password, nothing is sent to it for this long, so a wrong password is not tried every minute. */
+    private static final long BAR_MS = 10 * 60_000L;
+    private static final Pattern MARKS = Pattern.compile("\\p{M}");
     private static final int PAGE_SIZE = 24;
     /** More than any recipe has in one step. Text is read through patterns under the plugin's lock, so it has a limit. */
     private static final int STEP_TEXT_MOST = 64 * 1024;
@@ -92,6 +97,8 @@ final class AnyListSource implements RecipeSource {
         String id = "";
         String name = "";
         String note = "";
+        /** The name folded to lower case without accents, for searching and ordering. */
+        String key = "";
         String sourceUrl = "";
         String servings = "";
         double created;
@@ -141,6 +148,8 @@ final class AnyListSource implements RecipeSource {
     private String refreshToken = "";
     private Data data;
     private long fetched;
+    /** When the sign-in may be tried again after a refusal, on the steady clock, or 0 when it is not barred. */
+    private long barredUntil;
 
     AnyListSource(String address, String email, String password, Http http, LongSupplier steadyMillis) {
         this.base = address == null ? "" : address.trim();
@@ -153,6 +162,10 @@ final class AnyListSource implements RecipeSource {
     @Override
     public String probe() throws SourceException {
         if (email.isEmpty() || password.isEmpty()) throw new SourceException(SourceException.Kind.AUTH, "Set the AnyList email and password first.");
+        // Test connection is somebody who has just typed something, so it tries again.
+        synchronized (this) {
+            barredUntil = 0;
+        }
         Data fresh = fetch(true);
         int count = fresh.recipes.size();
         return "Connected to AnyList, " + count + (count == 1 ? " recipe." : " recipes.");
@@ -183,7 +196,10 @@ final class AnyListSource implements RecipeSource {
             refresh();
             response = download();
         }
-        if (response.status == 401 || response.status == 403) throw refused();
+        // Signed in a moment ago, so this is not the password.
+        if (response.status == 401 || response.status == 403) {
+            throw new SourceException(SourceException.Kind.SERVER, "AnyList signed in, but refused the request for the account's data (HTTP " + response.status + ").");
+        }
         if (!response.ok()) throw failed(response);
         byte[] body = response.body;
         // A page, not a protocol buffer: a login page or another server in front of AnyList.
@@ -203,8 +219,14 @@ final class AnyListSource implements RecipeSource {
 
     /** Sign in with the email and password, for new tokens. */
     private void login() throws SourceException {
+        long now = steadyMillis.getAsLong();
+        if (barredUntil != 0 && now - barredUntil < 0) throw refused();
         Http.Response response = form("/auth/token", "email", email, "password", password);
-        if (response.status == 400 || response.status == 401 || response.status == 403) throw refused();
+        if (response.status == 400 || response.status == 401 || response.status == 403) {
+            barredUntil = Math.max(1, now + BAR_MS);
+            throw refused();
+        }
+        barredUntil = 0;
         tokens(response);
     }
 
@@ -291,7 +313,10 @@ final class AnyListSource implements RecipeSource {
                 while (recipes.next()) {
                     if (recipes.field != 3) continue;
                     Stored recipe = recipe(recipes.message());
-                    if (!recipe.id.isEmpty() && !recipe.name.trim().isEmpty() && !data.recipes.containsKey(recipe.id)) data.recipes.put(recipe.id, recipe);
+                    if (!recipe.id.isEmpty() && !recipe.name.trim().isEmpty() && !data.recipes.containsKey(recipe.id)) {
+                        recipe.key = fold(recipe.name);
+                        data.recipes.put(recipe.id, recipe);
+                    }
                 }
             } else if (user.field == 4) {
                 Proto calendar = user.message();
@@ -414,7 +439,11 @@ final class AnyListSource implements RecipeSource {
             if (shown.isEmpty()) continue;
             String slot = label == null ? "" : label.name;
             double servings = 0;
-            if (recipe != null && event.scale > 0 && !Double.isInfinite(event.scale) && Math.abs(event.scale - 1) > 1e-9) servings = event.scale * servings(recipe);
+            if (recipe != null && event.scale > 0 && !Double.isInfinite(event.scale) && Math.abs(event.scale - 1) > 1e-9) {
+                // A recipe that says no servings counts as one, so that a meal planned at twice or half of it still says so, as with Mealie.
+                double own = servings(recipe);
+                servings = event.scale * (own > 0 ? own : 1);
+            }
             Planned meal = new Planned(event.id, day, slot, slotOrder(slot, label == null ? -1 : label.sort), label == null ? 0 : label.color, recipe == null ? null : recipe.id, shown, note,
                 servings, recipe == null ? "" : image(recipe), recipe == null ? 0 : minutes(recipe));
             plan.add(meal);
@@ -466,7 +495,7 @@ final class AnyListSource implements RecipeSource {
         for (String word : fold(query == null ? "" : query).split("\\s+")) if (!word.isEmpty()) words.add(word);
         List<Stored> found = new ArrayList<>();
         for (Stored recipe : account.recipes.values()) {
-            String name = fold(recipe.name);
+            String name = recipe.key;
             boolean all = true;
             for (String word : words) all &= name.contains(word);
             if (all) found.add(recipe);
@@ -476,13 +505,13 @@ final class AnyListSource implements RecipeSource {
             Collections.sort(found, new Comparator<Stored>() {
                 @Override public int compare(Stored a, Stored b) {
                     int byAdded = Double.compare(added(b), added(a));
-                    return byAdded != 0 ? byAdded : fold(a.name).compareTo(fold(b.name));
+                    return byAdded != 0 ? byAdded : a.key.compareTo(b.key);
                 }
             });
         } else {
             Collections.sort(found, new Comparator<Stored>() {
                 @Override public int compare(Stored a, Stored b) {
-                    int byName = fold(a.name).compareTo(fold(b.name));
+                    int byName = a.key.compareTo(b.key);
                     return byName != 0 ? byName : a.id.compareTo(b.id);
                 }
             });
@@ -500,15 +529,15 @@ final class AnyListSource implements RecipeSource {
 
     /** Lower case without accents, so ricet finds Ričet. */
     private static String fold(String text) {
-        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        return MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFD)).replaceAll("").toLowerCase(Locale.ROOT);
     }
 
     @Override
     public Recipe recipe(String id) throws SourceException {
         String key = id == null ? "" : id.trim();
         Stored stored = fetch(false).recipes.get(key);
-        // A recipe added a moment ago is not in what was kept.
-        if (stored == null) stored = fetch(true).recipes.get(key);
+        // A recipe added a moment ago is not in what was kept, but one that is simply gone must not bring the whole account each time it is asked for.
+        if (stored == null && recent()) stored = fetch(true).recipes.get(key);
         if (stored == null) throw new SourceException(SourceException.Kind.NOT_FOUND, "AnyList has no recipe " + key + ".");
         List<Recipe.Step> steps = new ArrayList<>();
         for (String step : stored.steps) {
@@ -524,9 +553,14 @@ final class AnyListSource implements RecipeSource {
         }
         double servings = servings(stored);
         // Prep and cook are both the work, as Norish and Mealie count them.
-        int working = (int) Math.min(MINUTES_MOST, Math.max(0, (Math.max(0, (long) stored.prepSeconds) + Math.max(0, (long) stored.cookSeconds) + 30) / 60));
+        int working = minutes(stored);
         String source = stored.sourceUrl.startsWith("http://") || stored.sourceUrl.startsWith("https://") ? stored.sourceUrl : "";
         return new Recipe(stored.id, stored.name, stored.note, image(stored), servings, servingsText(stored.servings), working, 0, "", source, steps, list);
+    }
+
+    /** Whether what was kept is old enough that a recipe missing from it may have been added since. */
+    private synchronized boolean recent() {
+        return data != null && steadyMillis.getAsLong() - fetched >= SETTLE_MS;
     }
 
     /** The recipe's first photo as an address: one it names itself over https, or AnyList's own for the photo's id. */
